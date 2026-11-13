@@ -380,3 +380,54 @@ describe('Anschreibetabelle: Sternesumme in der Endabrechnung', () => {
     expect(wrapper.find('[data-testid="sterne-summe-D"]').exists()).toBe(false)
   })
 })
+
+describe('Anschreibetabelle: schwebend oben auf der Spielseite', () => {
+  function mountenSchwebend(h: Rundenhistorie) {
+    return mount(Anschreibetabelle, { props: { historie: h, schwebend: true }, attachTo: document.body })
+  }
+
+  it('klebt beim Scrollen oben am Bildschirm', () => {
+    const wrapper = mountenSchwebend(historie)
+    expect(wrapper.find('[data-testid="anschreibetabelle"]').classes()).toEqual(
+      expect.arrayContaining(['sticky', 'top-0']),
+    )
+    wrapper.unmount()
+  })
+
+  it('begrenzt die Höhe und scrollt in sich, damit das Formular sichtbar bleibt', () => {
+    const wrapper = mountenSchwebend(historie)
+    const box = wrapper.find('[data-testid="anschreibetabelle-scroll"]')
+    expect(box.classes()).toEqual(expect.arrayContaining(['overflow-y-auto', 'max-h-[33vh]']))
+    wrapper.unmount()
+  })
+
+  it('hält die Kopfzeile in der Scrollbox oben fest', () => {
+    const wrapper = mountenSchwebend(historie)
+    expect(wrapper.find('thead').classes()).toEqual(expect.arrayContaining(['sticky', 'top-0']))
+    wrapper.unmount()
+  })
+
+  it('hält die Zeile „zu zahlen" unten in der Scrollbox fest', () => {
+    const wrapper = mountenSchwebend({ ...historie, zu_zahlen_cent: { A: 75, B: 0, C: 150, D: 85 } })
+    expect(wrapper.find('[data-testid="zu-zahlen"]').classes()).toEqual(
+      expect.arrayContaining(['sticky', 'bottom-0']),
+    )
+    wrapper.unmount()
+  })
+
+  it('scrollt beim Anzeigen und nach jeder neuen Runde zur neuesten Runde', async () => {
+    const wrapper = mountenSchwebend({ ...historie, runden: [runde1] })
+    const box = wrapper.find('[data-testid="anschreibetabelle-scroll"]').element as HTMLElement
+    Object.defineProperty(box, 'scrollHeight', { configurable: true, value: 400 })
+
+    await wrapper.setProps({ historie: { ...historie, runden: [runde1, runde2] } })
+    expect(box.scrollTop).toBe(400)
+    wrapper.unmount()
+  })
+
+  it('bleibt ohne „schwebend" (Endabrechnung) unverändert: kein Kleben, keine Höhenbegrenzung', () => {
+    const wrapper = mounten(historie)
+    expect(wrapper.find('[data-testid="anschreibetabelle"]').classes()).not.toContain('sticky')
+    expect(wrapper.find('[data-testid="anschreibetabelle-scroll"]').classes()).not.toContain('overflow-y-auto')
+  })
+})

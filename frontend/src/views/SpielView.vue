@@ -216,6 +216,9 @@ onMounted(async () => {
         </span>
       </header>
 
+      <!-- Schwebend oben: klebt beim Scrollen, Höhe begrenzt, damit das Formular sichtbar bleibt -->
+      <Anschreibetabelle v-if="historie && historie.runden.length" :historie="historie" schwebend />
+
       <section v-if="!istBeendet && !korrekturModus" class="flex flex-col gap-3">
         <p data-testid="geber-zeile" class="text-slate-600">
           Geber<template v-if="setztAus"> (setzt aus)</template>:
@@ -341,8 +344,6 @@ onMounted(async () => {
           Abbrechen
         </button>
       </section>
-
-      <Anschreibetabelle v-if="historie && historie.runden.length" :historie="historie" />
     </template>
   </main>
 </template>

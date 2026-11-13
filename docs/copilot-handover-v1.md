@@ -93,6 +93,23 @@ Nicht Teil von V1 sind insbesondere:
 - Sterne nur als Zusatzinformation
 - Ausgang wird explizit als gewonnen oder verloren erfasst
 
+## Stand 14.11.2026 — Anschreibetabelle schwebend oben (TASK-022)
+
+**Anlass:** Plannotator-Session gegen die Live-Seite (lokaler Durchreiche-Proxy auf `binokel.bebe-soft.de`),
+Anmerkung auf `/spiel/16`: „Anschreibetabelle oben schwebend darstellen".
+
+**Umsetzung (test-first):** `Anschreibetabelle.vue` hat die Prop `schwebend`. Damit klebt die Tabelle oben
+(`sticky top-0`), die Scrollbox ist auf `33vh` begrenzt, `thead` klebt oben, die Zeile „zu zahlen" unten, und
+nach jeder neuen Runde wird zur neuesten Runde gescrollt. `SpielView.vue` zeigt sie direkt unter der Überschrift
+(vor Geber und Formular). Die Endabrechnung nutzt die Prop nicht und bleibt unverändert.
+
+**Tests:** Behave 66 / Django 98 / Vitest 135 (+7) / E2E 1, Build und Architekturprüfungen grün. Lokal im
+Browser auf Desktop und 390 px geprüft.
+
+**Betrieb:** Deploy zusammen mit einem Reset der Produktionsdatenbank (auf Wunsch des Nutzers, vorher Backup).
+
+**Offen:** Bei 4 Spielern ist die Tabelle auf Handybreite zu breit und scrollt seitlich.
+
 ## Stand 11.10.2026 — Domain-Cutover auf `binokel.bebe-soft.de` vollzogen
 
 **Ergebnis:** Die App ist unter `https://binokel.bebe-soft.de/` erreichbar; `api.bebe-soft.de/` antwortet mit

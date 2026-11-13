@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RUNDENAUSGANG } from '../api'
 import type { Rundenhistorie, RundenhistorieRunde } from '../api'
 import { euroFormatieren } from '../domain/waehrung'
@@ -9,9 +9,26 @@ const props = withDefaults(
     historie: Rundenhistorie
     /** true in der Endabrechnung: die Abrechnungszeile heißt dann „Wer zahlt was in die Kasse". */
     spielende?: boolean
+    /**
+     * true auf der Spielseite: die Tabelle klebt oben am Bildschirm, ist in der Höhe begrenzt und
+     * scrollt in sich (Kopfzeile oben, „zu zahlen" unten fest), damit das Rundenformular sichtbar bleibt.
+     */
+    schwebend?: boolean
   }>(),
-  { spielende: false },
+  { spielende: false, schwebend: false },
 )
+
+/** Scrollbox der Tabelle; im schwebenden Modus wird sie zur neuesten Runde gescrollt. */
+const scrollbox = ref<HTMLElement | null>(null)
+
+async function zurNeuestenRunde() {
+  if (!props.schwebend) return
+  await nextTick()
+  if (scrollbox.value) scrollbox.value.scrollTop = scrollbox.value.scrollHeight
+}
+
+onMounted(zurNeuestenRunde)
+watch(() => props.historie.runden.length, zurNeuestenRunde)
 
 /**
  * Darstellungs-Variante einer Rundenzelle je Spieler (docs/Anschreibetabelle_3_und_4_Spieler.md §5):
@@ -127,6 +144,7 @@ const jemandZahlt = computed(() =>
   <section
     data-testid="anschreibetabelle"
     class="flex flex-col gap-2 rounded border border-slate-200 p-3"
+    :class="{ 'sticky top-0 z-10 bg-white shadow-sm': schwebend }"
   >
     <h2 class="text-lg font-semibold text-slate-700">Anschreibetabelle</h2>
 
@@ -138,141 +156,151 @@ const jemandZahlt = computed(() =>
       Noch keine Runden erfasst.
     </p>
 
-    <table v-else class="w-full border-collapse text-center text-sm">
-      <thead>
-        <tr class="border-b border-slate-300 text-slate-600">
-          <th class="px-2 py-1">Runde</th>
-          <th class="px-2 py-1">Geber</th>
-          <th class="px-2 py-1">Gereizt bis</th>
-          <th class="px-2 py-1">Wert</th>
-          <th v-for="name in historie.spieler" :key="name" class="px-2 py-1">
-            {{ name }}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <template v-for="zeile in zeilen" :key="zeile.runde.rundennummer">
-          <!-- Rundenzeile: getrennte M | S | Mit-Erfassung -->
-          <tr :data-testid="`runde-${zeile.runde.rundennummer}`" class="border-t border-slate-200">
-            <td :rowspan="2" class="px-2 py-1 font-semibold">
-              <span v-if="zeile.runde.zaehlrunde !== null">{{ zeile.runde.zaehlrunde }}</span>
-              <span
-                v-else
-                :data-testid="`ausser-konkurrenz-${zeile.runde.rundennummer}`"
-                class="text-xs font-normal italic leading-tight text-slate-400"
-              >außer<br />Konkurrenz</span>
-            </td>
-            <td :rowspan="2" class="px-2 py-1">{{ zeile.runde.geber }}</td>
-            <td :rowspan="2" class="px-2 py-1">
-              <span v-if="zeile.runde.ist_tausender" :data-testid="`tausender-${zeile.runde.rundennummer}`">
-                Tausender
-              </span>
-              <span v-else>{{ zeile.runde.reizwert }}</span>
-              <div class="text-xs text-slate-400">/ {{ zeile.runde.spielmacher }}</div>
-              <div
-                class="text-xs italic text-slate-500"
-                :data-testid="`ausgang-${zeile.runde.rundennummer}`"
-              >{{ ausgangLabel(zeile.runde) }}</div>
-            </td>
-            <td class="px-2 py-1 text-slate-500">Runde</td>
-            <td
-              v-for="zelle in zeile.zellen"
-              :key="zelle.name"
-              :data-testid="`runde-${zeile.runde.rundennummer}-${zelle.name}`"
-              class="px-2 py-1"
-            >
-              <span
-                v-if="zelle.darstellung.art === 'setzt-aus'"
-                :data-testid="`setzt-aus-${zeile.runde.rundennummer}-${zelle.name}`"
-                class="italic text-slate-400"
-              >— (setzt aus)</span>
-
-              <span
-                v-else-if="zelle.darstellung.art === 'stern'"
-                :data-testid="`stern-${zeile.runde.rundennummer}-${zelle.name}`"
-                class="text-amber-500"
-              >★</span>
-
-              <div
-                v-else-if="zelle.darstellung.art === 'verlust'"
-                :data-testid="`verlust-${zeile.runde.rundennummer}-${zelle.name}`"
-                class="mx-auto grid w-fit grid-cols-[auto_auto] items-baseline gap-x-2 tabular-nums"
+    <div
+      v-else
+      ref="scrollbox"
+      data-testid="anschreibetabelle-scroll"
+      :class="{ 'max-h-[33vh] overflow-y-auto': schwebend }"
+    >
+      <table class="w-full border-collapse text-center text-sm">
+        <thead :class="{ 'sticky top-0 bg-white': schwebend }">
+          <tr class="border-b border-slate-300 text-slate-600">
+            <th class="px-2 py-1">Runde</th>
+            <th class="px-2 py-1">Geber</th>
+            <th class="px-2 py-1">Gereizt bis</th>
+            <th class="px-2 py-1">Wert</th>
+            <th v-for="name in historie.spieler" :key="name" class="px-2 py-1">
+              {{ name }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <template v-for="zeile in zeilen" :key="zeile.runde.rundennummer">
+            <!-- Rundenzeile: getrennte M | S | Mit-Erfassung -->
+            <tr :data-testid="`runde-${zeile.runde.rundennummer}`" class="border-t border-slate-200">
+              <td :rowspan="2" class="px-2 py-1 font-semibold">
+                <span v-if="zeile.runde.zaehlrunde !== null">{{ zeile.runde.zaehlrunde }}</span>
+                <span
+                  v-else
+                  :data-testid="`ausser-konkurrenz-${zeile.runde.rundennummer}`"
+                  class="text-xs font-normal italic leading-tight text-slate-400"
+                >außer<br />Konkurrenz</span>
+              </td>
+              <td :rowspan="2" class="px-2 py-1">{{ zeile.runde.geber }}</td>
+              <td :rowspan="2" class="px-2 py-1">
+                <span v-if="zeile.runde.ist_tausender" :data-testid="`tausender-${zeile.runde.rundennummer}`">
+                  Tausender
+                </span>
+                <span v-else>{{ zeile.runde.reizwert }}</span>
+                <div class="text-xs text-slate-400">/ {{ zeile.runde.spielmacher }}</div>
+                <div
+                  class="text-xs italic text-slate-500"
+                  :data-testid="`ausgang-${zeile.runde.rundennummer}`"
+                >{{ ausgangLabel(zeile.runde) }}</div>
+              </td>
+              <td class="px-2 py-1 text-slate-500">Runde</td>
+              <td
+                v-for="zelle in zeile.zellen"
+                :key="zelle.name"
+                :data-testid="`runde-${zeile.runde.rundennummer}-${zelle.name}`"
+                class="px-2 py-1"
               >
-                <span class="text-left text-xs text-slate-400">M</span>
-                <span class="text-right font-semibold text-red-700">{{ zelle.darstellung.wert }}</span>
-                <span class="text-left text-xs text-slate-400">S</span>
-                <span class="text-right">0</span>
-                <template v-if="zelle.darstellung.zeige_mit">
-                  <span class="text-left text-xs text-slate-400">Mit</span>
-                  <span class="text-right">0</span>
-                </template>
-              </div>
+                <span
+                  v-if="zelle.darstellung.art === 'setzt-aus'"
+                  :data-testid="`setzt-aus-${zeile.runde.rundennummer}-${zelle.name}`"
+                  class="italic text-slate-400"
+                >— (setzt aus)</span>
 
-              <div v-else class="flex flex-col items-center">
-                <div class="grid w-fit grid-cols-[auto_auto] items-baseline gap-x-2 tabular-nums">
+                <span
+                  v-else-if="zelle.darstellung.art === 'stern'"
+                  :data-testid="`stern-${zeile.runde.rundennummer}-${zelle.name}`"
+                  class="text-amber-500"
+                >★</span>
+
+                <div
+                  v-else-if="zelle.darstellung.art === 'verlust'"
+                  :data-testid="`verlust-${zeile.runde.rundennummer}-${zelle.name}`"
+                  class="mx-auto grid w-fit grid-cols-[auto_auto] items-baseline gap-x-2 tabular-nums"
+                >
                   <span class="text-left text-xs text-slate-400">M</span>
-                  <span class="text-right">{{ zelle.darstellung.m }}</span>
+                  <span class="text-right font-semibold text-red-700">{{ zelle.darstellung.wert }}</span>
                   <span class="text-left text-xs text-slate-400">S</span>
-                  <span class="text-right">{{ zelle.darstellung.s }}</span>
+                  <span class="text-right">0</span>
                   <template v-if="zelle.darstellung.zeige_mit">
                     <span class="text-left text-xs text-slate-400">Mit</span>
-                    <span class="text-right">{{ zelle.darstellung.mit }}</span>
+                    <span class="text-right">0</span>
                   </template>
                 </div>
-                <span
-                  v-if="zelle.darstellung.schneider"
-                  :data-testid="`schneider-${zeile.runde.rundennummer}-${zelle.name}`"
-                  class="text-xs italic text-slate-400"
-                >(0 Stiche)</span>
-              </div>
-            </td>
-          </tr>
 
-          <!-- STAND-Zeile: kumulierter Kontostand -->
-          <tr class="border-b border-slate-200 font-semibold">
-            <td class="px-2 py-1 text-slate-500">STAND</td>
+                <div v-else class="flex flex-col items-center">
+                  <div class="grid w-fit grid-cols-[auto_auto] items-baseline gap-x-2 tabular-nums">
+                    <span class="text-left text-xs text-slate-400">M</span>
+                    <span class="text-right">{{ zelle.darstellung.m }}</span>
+                    <span class="text-left text-xs text-slate-400">S</span>
+                    <span class="text-right">{{ zelle.darstellung.s }}</span>
+                    <template v-if="zelle.darstellung.zeige_mit">
+                      <span class="text-left text-xs text-slate-400">Mit</span>
+                      <span class="text-right">{{ zelle.darstellung.mit }}</span>
+                    </template>
+                  </div>
+                  <span
+                    v-if="zelle.darstellung.schneider"
+                    :data-testid="`schneider-${zeile.runde.rundennummer}-${zelle.name}`"
+                    class="text-xs italic text-slate-400"
+                  >(0 Stiche)</span>
+                </div>
+              </td>
+            </tr>
+
+            <!-- STAND-Zeile: kumulierter Kontostand -->
+            <tr class="border-b border-slate-200 font-semibold">
+              <td class="px-2 py-1 text-slate-500">STAND</td>
+              <td
+                v-for="zelle in zeile.zellen"
+                :key="zelle.name"
+                :data-testid="`stand-${zeile.runde.rundennummer}-${zelle.name}`"
+                class="px-2 py-1"
+              >{{ zelle.stand }}</td>
+            </tr>
+          </template>
+
+          <!-- Sternesumme (rule-set §15, §18.4): nur in der Endabrechnung und nur, wenn ein Tausender gespielt wurde -->
+          <tr
+            v-if="zeigeSternesumme"
+            data-testid="sterne-summe"
+            class="border-t-2 border-slate-300 bg-slate-50 font-semibold"
+          >
+            <td colspan="4" class="px-2 py-1 text-right text-slate-500">Sterne (Summe)</td>
             <td
-              v-for="zelle in zeile.zellen"
-              :key="zelle.name"
-              :data-testid="`stand-${zeile.runde.rundennummer}-${zelle.name}`"
-              class="px-2 py-1"
-            >{{ zelle.stand }}</td>
+              v-for="name in historie.spieler"
+              :key="name"
+              :data-testid="`sterne-summe-${name}`"
+              class="px-2 py-1 text-amber-500"
+            >{{ sterneText(name) }}</td>
           </tr>
-        </template>
 
-        <!-- Sternesumme (rule-set §15, §18.4): nur in der Endabrechnung und nur, wenn ein Tausender gespielt wurde -->
-        <tr
-          v-if="zeigeSternesumme"
-          data-testid="sterne-summe"
-          class="border-t-2 border-slate-300 bg-slate-50 font-semibold"
-        >
-          <td colspan="4" class="px-2 py-1 text-right text-slate-500">Sterne (Summe)</td>
-          <td
-            v-for="name in historie.spieler"
-            :key="name"
-            :data-testid="`sterne-summe-${name}`"
-            class="px-2 py-1 text-amber-500"
-          >{{ sterneText(name) }}</td>
-        </tr>
-
-        <!-- Abrechnung (rule-set §20): was jeder zahlen müsste, wenn das Spiel jetzt endete -->
-        <tr
-          v-if="jemandZahlt"
-          data-testid="zu-zahlen"
-          class="bg-slate-50 font-semibold"
-          :class="zeigeSternesumme ? 'border-t border-slate-200' : 'border-t-2 border-slate-300'"
-        >
-          <td colspan="4" class="px-2 py-1 text-right text-slate-500">
-            {{ props.spielende ? 'Wer zahlt was in die Kasse' : 'zu zahlen, wenn das Spiel jetzt endet' }}
-          </td>
-          <td
-            v-for="name in historie.spieler"
-            :key="name"
-            :data-testid="`zu-zahlen-${name}`"
-            class="px-2 py-1 tabular-nums"
-          >{{ betragText(name) }}</td>
-        </tr>
-      </tbody>
-    </table>
+          <!-- Abrechnung (rule-set §20): was jeder zahlen müsste, wenn das Spiel jetzt endete -->
+          <tr
+            v-if="jemandZahlt"
+            data-testid="zu-zahlen"
+            class="bg-slate-50 font-semibold"
+            :class="[
+              zeigeSternesumme ? 'border-t border-slate-200' : 'border-t-2 border-slate-300',
+              { 'sticky bottom-0': schwebend },
+            ]"
+          >
+            <td colspan="4" class="px-2 py-1 text-right text-slate-500">
+              {{ props.spielende ? 'Wer zahlt was in die Kasse' : 'zu zahlen, wenn das Spiel jetzt endet' }}
+            </td>
+            <td
+              v-for="name in historie.spieler"
+              :key="name"
+              :data-testid="`zu-zahlen-${name}`"
+              class="px-2 py-1 tabular-nums"
+            >{{ betragText(name) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 </template>

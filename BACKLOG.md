@@ -7,6 +7,14 @@
 
 ## ▶ Aktueller Fokus
 
+> **▶ Stand 14.11.2026:** Anmerkung aus der Plannotator-Session gegen die Live-Seite umgesetzt
+> (**TASK-022**, test-first): Die Anschreibetabelle steht auf der Spielseite **oben schwebend** —
+> sie klebt beim Scrollen oben, ist auf ein Drittel der Bildschirmhöhe begrenzt und scrollt in sich
+> (Kopfzeile oben, „zu zahlen" unten fest, neueste Runde automatisch im Blick). Endabrechnung
+> unverändert. Behave 66 / Django 98 / Vitest 135 / E2E 1, Build grün. Deploy mit **Reset der
+> Produktionsdatenbank** auf Wunsch des Nutzers. **Beobachtung:** Bei 4 Spielern ist die Tabelle
+> auf Handybreite (390 px) zu breit und scrollt seitlich.
+
 > **▶ Stand 11.10.2026:** **Domain-Cutover vollzogen** (`TASK-CI-011` M4, ADR-010): Die App läuft
 > auf `https://binokel.bebe-soft.de/`, `api.bebe-soft.de` leitet per 301 dorthin weiter
 > (`/health/` bleibt auf beiden Namen erreichbar). Ein SAN-Zertifikat (Lineage
@@ -393,6 +401,11 @@ dann realer Produktions-Deploy** (reale Domain, ohne `CERTBOT_STAGING`).
     Mitspielern — Spitzenreiter-Zelle leer, Zeile entfällt, wenn niemand zahlt (rule-set §20.3)
   - Einstellbarer Satz → siehe **FUTURE-007**
 - [x] **FND-010** Dritter Stichwert bei eingegebener 0 (MITTEL) — behoben, siehe Testprotokoll
+- [x] **TASK-022** Anschreibetabelle auf der Spielseite oben schwebend (Plannotator, 13.11.2026) — Frontend
+  - [x] Entschieden: oben, klebend, Höhe auf ein Drittel des Bildschirms begrenzt, scrollt in sich;
+    Kopfzeile und „zu zahlen" bleiben sichtbar, Scroll zur neuesten Runde (Prop `schwebend`)
+  - [x] Endabrechnung bleibt ohne Kleben und ohne Höhenbegrenzung
+  - [ ] **Offen (Beobachtung):** Tabelle bei 4 Spielern auf Handybreite zu breit (scrollt seitlich)
 
 ### Nach Phase 2 – Go-Live-Nacharbeiten (Restaufgaben aus TASK-CI-006)
 

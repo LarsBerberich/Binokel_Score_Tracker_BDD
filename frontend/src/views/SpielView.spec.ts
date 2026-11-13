@@ -138,6 +138,23 @@ describe('SpielView', () => {
     expect(wrapper.find('[data-testid="stand-1-Bernd"]').text()).toBe('200')
   })
 
+  it('zeigt die Anschreibetabelle schwebend oben – über Geber und Rundenformular', async () => {
+    useSpielStore().setzeSpiel(beispielSpiel)
+    rundenHistorieLadenMock.mockResolvedValue(historieMitRunde)
+    const wrapper = mount(SpielView, {
+      props: { spielId: '3' },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    })
+    await flushPromises()
+
+    const tabelle = wrapper.find('[data-testid="anschreibetabelle"]')
+    const geberZeile = wrapper.find('[data-testid="geber-zeile"]').element
+    expect(tabelle.classes()).toContain('sticky')
+    expect(
+      tabelle.element.compareDocumentPosition(geberZeile) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
   it('lädt die Punktestände nicht mehr gesondert – sie stecken in der Historie', async () => {
     useSpielStore().setzeSpiel(beispielSpiel)
     mount(SpielView, {
